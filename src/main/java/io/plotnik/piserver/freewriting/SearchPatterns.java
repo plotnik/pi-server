@@ -14,9 +14,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import io.plotnik.piserver.freewriting.dao.FwDate;
 import io.plotnik.piserver.freewriting.dao.SearchPattern;
@@ -74,7 +74,7 @@ public class SearchPatterns {
                     p.setFname(it.getName().substring(0, it.getName().length() - 5));
                     patterns.put(p.getTitle(), p);
 
-                } catch (JsonProcessingException ej) {
+                } catch (JacksonException ej) {
                     ej.printStackTrace();
                 } catch (IOException ei) {
                     ei.printStackTrace();
@@ -92,7 +92,7 @@ public class SearchPatterns {
                 sortingOrder = om.readValue(text, new TypeReference<Map<String, Long>>() {
                 });
 
-            } catch (JsonProcessingException ej) {
+            } catch (JacksonException ej) {
                 ej.printStackTrace();
             } catch (IOException ei) {
                 ei.printStackTrace();

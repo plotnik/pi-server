@@ -10,7 +10,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.io.IOException;
 import java.nio.file.Files;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
 
 @RestController
 public class FilmController {
@@ -28,7 +29,7 @@ public class FilmController {
             ObjectMapper mapper = new ObjectMapper();
             return mapper.readValue(jsonData, Film[].class);  
             
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             e.printStackTrace();
             return null;
         }     

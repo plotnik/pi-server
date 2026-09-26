@@ -2,16 +2,18 @@
 
 JSON-server on Raspberry Pi
 
+Requires JDK 21. The Gradle wrapper supplies the supported Gradle version.
+
 ## Running locally
 
 ```sh
-gradle bootRun
+./gradlew bootRun
 ```
 
 ## Building the WAR file
 
-1. Run `gradle clean build`.
-2. Copy `build/libs/pi.war` to Tomcat.
+1. Run `./gradlew clean build`.
+2. Copy `build/libs/pi.war` to Tomcat 11 (Servlet 6.1). Older Tomcat versions are not supported by Spring Boot 4.
 
 ## Swagger
 

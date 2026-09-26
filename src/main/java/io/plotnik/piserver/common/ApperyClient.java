@@ -11,8 +11,8 @@ import java.net.URISyntaxException;
 import java.util.Map;
 import java.util.Set;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,7 +45,7 @@ public class ApperyClient {
     String json(Object obj) {
         try {
             return om.writeValueAsString(obj);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             e.printStackTrace();
             return null;
         }
@@ -103,7 +103,7 @@ public class ApperyClient {
 
             return new OpResult(true);
 
-        } catch (IOException | URISyntaxException e) {
+        } catch (IOException | URISyntaxException | JacksonException e) {
             e.printStackTrace();
             return new OpResult(false);
         }
@@ -117,7 +117,7 @@ public class ApperyClient {
             log_str(findResStr, "findResStr");
             return om.readValue(findResStr, ApperyTag[].class);
 
-        } catch (IOException | URISyntaxException e) {
+        } catch (IOException | URISyntaxException | JacksonException e) {
             throw new FwException(e.getMessage());
         }
     }

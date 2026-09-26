@@ -23,8 +23,9 @@ import java.util.stream.Collectors;
 
 import jakarta.annotation.PostConstruct;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.logging.Level;
@@ -109,7 +110,7 @@ public class CowonController {
 
             return new OpResult(true);
 
-        } catch (IOException ex) {
+        } catch (IOException | JacksonException ex) {
             logger.log(Level.SEVERE, null, ex);
             return new OpResult(false);
         }
@@ -179,7 +180,7 @@ public class CowonController {
             ObjectMapper mapper = new ObjectMapper();
             mapper.writeValue(fwConfig.path().resolve(listsPath).resolve(HISTORY_JSON).toFile(), history);
 
-        } catch (IOException ex) {
+        } catch (JacksonException ex) {
             logger.log(Level.SEVERE, null, ex);
         }
     }

@@ -9,7 +9,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +36,7 @@ public class BookController {
             log.info(books.length + " books");
             return books;
 
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             e.printStackTrace();
             return null;
         }
