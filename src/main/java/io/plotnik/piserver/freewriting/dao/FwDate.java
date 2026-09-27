@@ -10,7 +10,7 @@ import java.time.format.DateTimeParseException;
  */
 public class FwDate {
 
-    private static DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static DateTimeFormatter df = DateTimeFormatter.ISO_LOCAL_DATE;
 
     LocalDate date;
     File path;
@@ -35,6 +35,9 @@ public class FwDate {
     }
 
     public static LocalDate parse(String datestr) throws DateTimeParseException {
+        if (datestr == null || !datestr.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") || datestr.startsWith("0000")) {
+            throw new DateTimeParseException("Expected a calendar date in YYYY-MM-DD format", datestr == null ? "" : datestr, 0);
+        }
         return LocalDate.parse(datestr, df);
     }
 

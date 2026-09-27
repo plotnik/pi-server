@@ -1,258 +1,95 @@
 package io.plotnik.piserver.freewriting;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Paths;
+import java.nio.file.*;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
-
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
-import io.plotnik.piserver.common.ApperyClient;
 import io.plotnik.piserver.common.OpResult;
-import io.plotnik.piserver.freewriting.dao.ApperyTag;
-import io.plotnik.piserver.freewriting.dao.FwDate;
 import io.plotnik.piserver.freewriting.dao.FwTag;
 
-/**
- * Работа с тэгами.
- */
+/** SQLite owns the catalog and memberships; Markdown only enriches canonical names. */
 @Service
 public class TagCat {
+    private final KeywordStore store;
+    private record Definitions(Map<String, String> urls, Map<String, Set<String>> categories) {}
+    private volatile Definitions definitions = new Definitions(Map.of(), Map.of());
 
-    @Autowired
-    ApperyClient apperyClient;
+    public TagCat(KeywordStore store) { this.store = store; }
 
-    ObjectMapper om = new ObjectMapper();
+    public List<String> getFilteredTags(String filter) { return store.filtered(filter); }
 
-    /**
-     * Маппинг тэга на URL.
-     */
-    private Map<String, String> tagToUrl = new HashMap<>();
-
-    /**
-     * Маппинг фрирайта на хэштег.
-     */
-    private Map<LocalDate, Set<String>> noteToTags = new HashMap<>();
-
-    /**
-     * Маппинг тэга на категории.
-     */
-    private Map<String, Set<String>> tagToCats = new HashMap<>();
-
-    /**
-     * Маппинг категории на тэги.
-     */
-    private Map<String, Set<String>> catToTags = new HashMap<>();
-
-    /**
-     * Вернуть список имеющихся названий тэгов,
-     * возможно отфильтрованный по заданной строке.
-     */
-    public List<String> getFilteredTags(String filterstr) {
-        Stream<String> stm = tagToUrl.keySet().stream();
-        if (filterstr.length() > 0) {
-            String lostr = filterstr.toLowerCase();
-            stm = stm.filter(s -> s.toLowerCase().contains(lostr));
+    public OpResult updateNoteTags(LocalDate date, List<String> names) {
+        try {
+            store.replace(date, names);
+            return new OpResult(true);
+        } catch (RuntimeException e) {
+            return new OpResult(false, "Cannot update keywords: " + e.getMessage());
         }
-        return stm.sorted().collect(Collectors.toList());
     }
 
-    /**
-     * Установить тэги в маппинге.
-     */
-    public OpResult updateNoteTags(LocalDate date, List<String> newTags) {
-        Set<String> tagList = new HashSet<>();
-        for (String t : newTags) {
-            String url = tagToUrl.get(t);
-            if (url == null) {
-                return new OpResult(false, "Unknown tag " + t);
-            }
-            tagList.add(t);
-        }
-        noteToTags.put(date, tagList);
-        return apperyClient.updateTagList(FwDate.format(date), tagList);
-    }
-
-    /**
-     * Загрузить связки между фрирайтами и тегами из Аппери.
-     */
     public OpResult loadNoteToTagsMapping() throws FwException {
         try {
-            ApperyTag[] apperyTags = apperyClient.loadNoteTags();
-            if (apperyTags == null) {
-                throw new FwException("[WARNING] Tags not found in Appery.io");
-            }
-
-            for (ApperyTag atag : apperyTags) {
-
-                /* Распарсить дату.
-                */
-                LocalDate date = FwDate.parse(atag.getDstamp());
-
-                /* Добавить хэштег в маппинг.
-                */
-                Set<String> tagList = noteToTags.get(date);
-                if (tagList == null) {
-                    tagList = new HashSet<>();
-                    noteToTags.put(date, tagList);
-                }
-                String[] strarr = om.readValue(atag.getObj(), String[].class);
-                for (String t : strarr) {
-                    tagList.add(t);
-                }
-            }
+            store.validate();
             return new OpResult(true);
-
-        } catch (JacksonException e) {
-            e.printStackTrace();
-            return new OpResult(false);
+        } catch (RuntimeException e) {
+            throw new FwException(e.getMessage());
         }
     }
 
-    /**
-     * Вернуть тэги для указанного фрирайта.
-     */
-    public Set<FwTag> getNoteTags(LocalDate d) {
-        Set<String> dd = noteToTags.get(d);
-        Set<FwTag> tt = null;
-        if (dd != null) {
-            /* Пройти по списку тэгов для фрирайта.
-             */
-            tt = dd.stream()
-                .map(name -> {
-                    return new FwTag(name, tagToUrl.get(name));
-                })
-                .collect(Collectors.toSet());
-        }
-        return tt;
+    public Set<FwTag> getNoteTags(LocalDate date) {
+        Definitions d = definitions;
+        return store.noteTags(date).stream().map(n -> new FwTag(n, d.urls.get(n)))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
-    /**
-     * Загрузить тэги
-     */
-    public void loadTagDefinitions(String tagFolderPath) throws IOException, FwException {
-        File[] tagFiles = new File(tagFolderPath).listFiles();
-        for (File tf : tagFiles) {
-            if (tf.isFile() && tf.getName().endsWith(".md")) {
-                /* Получить название тэга из имени файла.
-                 */
-                String tag = tf.getName().substring(0, tf.getName().length() - 3);
-
-                String url = null;
-                List<String> lines = Files.readAllLines(Paths.get(tf.getPath()));
-                for (String line: lines) {
-                    String ln = line.trim();
-                    if (ln.length() > 0) {
-                        if (ln.startsWith("#")) {
-                            String cat = ln.substring(1).trim();
-                            addTagCategory(tag, cat);
+    public void loadTagDefinitions(String folder) throws IOException, FwException {
+        Map<String, String> urls = new HashMap<>();
+        Map<String, Set<String>> categories = new HashMap<>();
+        Path path = Path.of(folder);
+        if (Files.exists(path)) {
+            try (var files = Files.list(path)) {
+                for (Path file : files.filter(Files::isRegularFile)
+                        .filter(p -> p.toString().endsWith(".md")).sorted().toList()) {
+                    String filename = file.getFileName().toString();
+                    String name = KeywordNames.required(filename.substring(0, filename.length() - 3));
+                    for (String line : Files.readAllLines(file)) {
+                        String value = line.trim();
+                        if (value.isEmpty()) continue;
+                        if (value.startsWith("#")) {
+                            String category = value.substring(1).trim();
+                            if (!category.isEmpty()) categories.computeIfAbsent(name, k -> new TreeSet<>()).add(category);
                         } else {
-                            url = ln;
+                            String previous = urls.putIfAbsent(name, value);
+                            if (previous != null && !previous.equals(value))
+                                throw new FwException("Conflicting URLs for normalized keyword: " + name);
                         }
                     }
                 }
-                if (url == null) {
-                    throw new FwException("URL not found in tag: " + tag);
-                }
-
-                tagToUrl.put(tag, url);
             }
         }
+        categories.replaceAll((n, values) -> Set.copyOf(values));
+        definitions = new Definitions(Map.copyOf(urls), Map.copyOf(categories));
     }
 
-    /**
-     * Мы поддерживаем двустороннюю связку между тзгами и категориями
-     */
-    private void addTagCategory(String tag, String cat) {
-        Set<String> cats = tagToCats.get(tag);
-        if (cats == null) {
-            cats = new HashSet<>();
-            tagToCats.put(tag, cats);
-        }
-        cats.add(cat);
-
-        Set<String> tags = catToTags.get(cat);
-        if (tags == null) {
-            tags = new HashSet<>();
-            catToTags.put(cat, tags);
-        }
-        tags.add(tag);
+    public List<FwTag> getTagsByCategory(String category) {
+        Definitions d = definitions;
+        return store.names().stream().filter(n -> {
+            Set<String> cats = d.categories.getOrDefault(n, Set.of());
+            return "*".equals(category) || (category == null || category.isEmpty() ? cats.isEmpty() : cats.contains(category));
+        }).map(n -> new FwTag(n, d.urls.get(n))).toList();
     }
 
-    /**
-     * Вернуть список тэгов с линками, принадлежащих указанной категории
-     */
-    public List<FwTag> getTagsByCategory(String cat) {
-        if (cat==null || cat.length()==0) {
-            return getTagsWithoutCategory();
-        } else 
-        if (cat.equals("*")) {
-            return getAllTags();
-        }
-        Set<String> tags = catToTags.get(cat);
-        if (tags != null) {
-            return tags.stream().map(name -> {
-                return new FwTag(name, tagToUrl.get(name));
-            })
-            .collect(Collectors.toList());
-        } else {
-            return new ArrayList<>();
-        }
-    }
+    List<FwTag> getTagsWithoutCategory() { return getTagsByCategory(""); }
+    List<FwTag> getAllTags() { return getTagsByCategory("*"); }
 
-    /**
-     * Вернуть список тэгов, которые не принадлежат ни одной категории
-     */
-    List<FwTag> getTagsWithoutCategory() {
-        Stream<String> stm = tagToUrl.keySet().stream();
-        stm = stm.filter(s -> tagToCats.get(s) == null);
-        return stm.sorted().map(s -> new FwTag(s, tagToUrl.get(s))).collect(Collectors.toList());
-    }
-
-    /**
-     * Вернуть полный список тэгов
-     */
-    List<FwTag> getAllTags() {
-        Stream<String> stm = tagToUrl.keySet().stream();
-        return stm.sorted().map(s -> new FwTag(s, tagToUrl.get(s))).collect(Collectors.toList());
-    }
-
-    /**
-     * Вернуть список категорий, отсортированный по алфавиту
-     */
     public List<String> getCategories() {
-        //System.out.println("catToTags: " + catToTags.size());
-        //System.out.println("tagToCats: " + tagToCats.size());
-        List<String> cats = new ArrayList<>(catToTags.keySet());
-        Collections.sort(cats);
-        return cats;
+        Definitions d = definitions;
+        return store.names().stream().flatMap(n -> d.categories.getOrDefault(n, Set.of()).stream())
+                .distinct().sorted().toList();
     }
 
-    /**
-     * Получить даты фрирайтов по тэгу
-     */
-    public List<LocalDate> getDatesByTag(String tag) {
-        ArrayList<LocalDate> result = new ArrayList<>();
-        noteToTags.entrySet().stream().forEach(entry -> {
-            if (entry.getValue().contains(tag)) {
-                result.add(entry.getKey());
-            }
-        });
-        return result;
-    }
-
+    public List<LocalDate> getDatesByTag(String tag) { return store.dates(tag); }
 }

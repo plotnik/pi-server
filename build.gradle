@@ -32,7 +32,9 @@ dependencies {
 	// https://www.baeldung.com/spring-rest-openapi-documentation
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
 
-	implementation 'org.apache.httpcomponents.client5:httpclient5-fluent'
+	implementation 'com.ibm.icu:icu4j:74.2' // Unicode 15.1, matching the database contract
+	implementation 'org.mybatis:mybatis:3.5.19'
+	implementation 'org.xerial:sqlite-jdbc:3.49.1.0'
 
 	providedRuntime 'org.springframework.boot:spring-boot-starter-tomcat-runtime'
 

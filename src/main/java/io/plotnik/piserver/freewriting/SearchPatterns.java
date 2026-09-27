@@ -44,12 +44,12 @@ public class SearchPatterns {
 
     String cachedTitle;
 
-    String tempFolder;
+    String stateFolder;
 
-    public SearchPatterns(String home, List<FwDate> fdates, String tempFolder) throws FwException {
+    public SearchPatterns(String home, List<FwDate> fdates, String stateFolder) throws FwException {
         this.home = home;
         this.fdates = fdates;
-        this.tempFolder = tempFolder;
+        this.stateFolder = stateFolder;
         loadPatterns();
         loadSortingOrder();
     }
@@ -85,7 +85,7 @@ public class SearchPatterns {
 
     // Прочитать сортировку поисковых паттернов
     void loadSortingOrder() {
-        File orderFile = new File(tempFolder, sortingOrderFile);
+        File orderFile = new File(stateFolder, sortingOrderFile);
         if (orderFile.exists()) {
             try {
                 String text = Files.readString(Paths.get(orderFile.getPath()));
@@ -103,7 +103,8 @@ public class SearchPatterns {
     void updateSortingOrder(String pattern) {
         try {
             sortingOrder.put(pattern, System.currentTimeMillis());
-            File orderFile = new File(tempFolder, sortingOrderFile);
+            File orderFile = new File(stateFolder, sortingOrderFile);
+            Files.createDirectories(orderFile.toPath().getParent());
             om.writeValue(orderFile, sortingOrder);
         } catch (Exception e) {
             e.printStackTrace();
@@ -115,7 +116,7 @@ public class SearchPatterns {
         keys.sort((s1, s2) -> {
             long k1 = sortingOrder.get(s1)==null? 0: sortingOrder.get(s1);
             long k2 = sortingOrder.get(s2)==null? 0: sortingOrder.get(s2);
-            return (int)(k2 - k1);
+            return Long.compare(k2, k1);
         });
         return keys;
     }

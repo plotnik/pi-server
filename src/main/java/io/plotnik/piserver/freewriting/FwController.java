@@ -34,7 +34,6 @@ import java.util.List;
 import java.util.Map;
 
 import jakarta.annotation.PostConstruct;
-import jakarta.servlet.ServletContext;
 
 
 @RestController
@@ -72,9 +71,6 @@ public class FwController {
 
     @Autowired
     TagCat tagCat;
-
-    @Autowired
-    ServletContext servletContext;
 
     /**
      * Предзагрузка.
@@ -126,7 +122,7 @@ public class FwController {
     }
 
     void reloadPatterns() throws FwException {
-        searchPatterns = new SearchPatterns(fwConfig.path().resolve(patternsFolder).toString(), fw.fdates, servletContext.getRealPath("/WEB-INF/"));
+        searchPatterns = new SearchPatterns(fwConfig.path().resolve(patternsFolder).toString(), fw.fdates, fwConfig.path().resolve(".state").toString());
     }
 
     @GetMapping()
@@ -205,14 +201,14 @@ public class FwController {
     }
 
     @GetMapping(value = "/reloadTags")
-    @Operation(summary = "Перезагрузить соответствие между фрирайтами и тегами из Аппери.")
+    @Operation(summary = "Перезагрузить соответствие между фрирайтами и тегами из SQLite.")
     public OpResult reloadTags() {
         try {
             return tagCat.loadNoteToTagsMapping();
             
         } catch (FwException e) {
             System.out.println("[ERROR] " + e.getMessage());
-            return new OpResult(false);
+            return new OpResult(false, e.getMessage());
         }
     }
 
@@ -224,7 +220,7 @@ public class FwController {
          */
         LocalDate date = null;
         try {
-            date = FwDate.parse(req.getD());
+            date = FwDate.parse(req == null ? null : req.getD());
         } catch (DateTimeParseException e) {
             return new OpResult(false, "Invalid date format");
         }

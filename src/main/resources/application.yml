@@ -3,14 +3,11 @@
 freewriting:
     path: pages/
     tags: tags/
+    keywords: keywords/
     patterns: patterns/
 
 lists:
     path: json/
-
-appery:
-    db-id: 5fddc3bb2e22d76142f22f65
-    coll-name: Tags
 
 management:
   endpoint:
@@ -19,29 +16,4 @@ management:
   endpoints:
     web:
       exposure:
-        include: "*" 
-               
----
-
-####### LOCAL LINUX
-
-spring:
-  config:
-    activate:
-      on-profile: local-linux
-
-appery:
-    coll-name: Tags_test
-
----
-
-####### LOCAL MAC
-
-spring:
-  config:
-    activate:
-      on-profile: local-mac
-
-appery:
-    coll-name: Tags_test
-
+        include: "*"

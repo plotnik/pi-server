@@ -13,6 +13,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class PiServerApplicationTests {
 
+    private static final java.nio.file.Path keywords = fixture();
+
+    private static java.nio.file.Path fixture() {
+        try {
+            return io.plotnik.piserver.freewriting.KeywordFixture.create(
+                java.nio.file.Files.createTempDirectory("pi-server-context-")).getParent();
+        } catch (Exception e) { throw new ExceptionInInitializerError(e); }
+    }
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void database(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        registry.add("freewriting.keywords", keywords::toString);
+    }
+
+    @org.junit.jupiter.api.AfterAll
+    static void cleanup() throws Exception {
+        java.nio.file.Files.deleteIfExists(keywords.resolve("diary.sqlite3"));
+        java.nio.file.Files.deleteIfExists(keywords);
+    }
+
+
     @Autowired
     private MockMvc mvc;
 

@@ -10,6 +10,53 @@ Requires JDK 21. The Gradle wrapper supplies the supported Gradle version.
 ./gradlew bootRun
 ```
 
+## Freewriting keywords
+
+Keywords and note assignments come from the existing schema-2 SQLite database at
+`~/Documents/pi/fw/keywords/diary.sqlite3`. `freewriting.keywords` defaults to
+`keywords/` in `application.yml`, resolved against the root supplied by `FwConfig`.
+Override it with `--freewriting.keywords=/absolute/folder/` when needed; the folder
+must contain `diary.sqlite3`. No database creation, migration, or Appery import runs.
+
+Startup fails if the file is missing, the schema version is not 2, required tables,
+columns, keys or indexes are invalid, or journal mode is not DELETE. Connections
+use verified foreign keys, FULL synchronous writes, and a 1000 ms busy timeout.
+
+Stop the external indexer or other writer before using this server. Stop this
+server before another application writes or replaces the database file. This is a
+sequential handoff; no shared application lock or automatic backup is provided.
+
+`/fw/updateNoteTags` keeps the existing `d` and `newTags` request fields and
+`success`/`message` result. The diary note must exist and exactly one indexed entry
+must match its date. Missing or ambiguous indexed entries fail. Keywords are
+replaced atomically; an empty list clears them. New canonical keywords are allowed,
+alias chains resolve to their final names, and absent targets are recreated.
+Invalid names, malformed aliases, cycles, locks, and SQL errors fail the whole
+update. Entry metadata, other entries, unused keywords, and aliases are preserved.
+
+Names use the database contract's NFKC, Unicode 15.1 full case folding, and
+Python-compatible whitespace normalization. This takes precedence over the plan's
+lowercase-only instruction. ICU4J 74.2 pins the Unicode data; the contract's shared
+`lib/casefold.json` and `lib/normalization.ts` were not supplied in this repository.
+See the [ICU 74 Unicode version documentation](https://icu.unicode.org/download/74).
+
+`/fw/tags` lists SQLite canonical names, including alias matches for autocomplete.
+Note reads union keywords across entries sharing a date; keyword date lookups
+resolve aliases and return distinct dates in ascending order. Reads query SQLite
+freshly, and `/fw/reloadTags` validates and rereads the database for compatibility.
+
+Markdown under `freewriting.tags` supplies optional URLs and `# category` lines.
+Only names present in SQLite appear in catalog/category responses. Keywords without
+Markdown enrichment have `url: null` and no categories. Normalized Markdown name
+collisions combine categories; conflicting URLs reject the reload and preserve the
+previous definitions. `/fw/reloadNotes` reloads Markdown definitions as before.
+
+Tests create disposable SQLite fixtures and never write to the diary database.
+
+Pattern usage order is stored in `<freewriting root>/.state/fw-patterns-sort.json`.
+The server creates `.state` when saving the first search. This writable state lives
+outside Tomcat's temporary deployment directory and survives server restarts.
+
 ## Building the WAR file
 
 1. Run `./gradlew clean build`.
