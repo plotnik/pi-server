@@ -10,6 +10,21 @@ Requires JDK 21. The Gradle wrapper supplies the supported Gradle version.
 ./gradlew bootRun
 ```
 
+## Building the WAR file
+
+1. Run `./gradlew clean build`.
+2. Copy `build/libs/pi.war` to Tomcat 11 (Servlet 6.1). Older Tomcat versions are not supported by Spring Boot 4.
+
+## Swagger
+
+<http://localhost:8080/swagger-ui/index.html>
+
+## Running a single test
+
+```sh
+./gradlew test --tests "io.plotnik.piserver.freewriting.FreewritingTest"
+```
+
 ## Freewriting keywords
 
 Keywords and note assignments come from the existing schema-2 SQLite database at
@@ -56,21 +71,6 @@ Tests create disposable SQLite fixtures and never write to the diary database.
 Pattern usage order is stored in `<freewriting root>/.state/fw-patterns-sort.json`.
 The server creates `.state` when saving the first search. This writable state lives
 outside Tomcat's temporary deployment directory and survives server restarts.
-
-## Building the WAR file
-
-1. Run `./gradlew clean build`.
-2. Copy `build/libs/pi.war` to Tomcat 11 (Servlet 6.1). Older Tomcat versions are not supported by Spring Boot 4.
-
-## Swagger
-
-<http://localhost:8080/swagger-ui/index.html>
-
-## Running a single test
-
-```sh
-./gradlew test --tests "io.plotnik.piserver.freewriting.FreewritingTest"
-```
 
 ## Actuator
 
